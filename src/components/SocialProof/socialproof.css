@@ -1,0 +1,24 @@
+.socialproof__header {
+  text-align: center;
+  margin-bottom: 40px;
+}
+
+.socialproof__placeholder {
+  text-align: center;
+  padding: 48px 24px;
+  background: var(--white);
+  border: 2px dashed var(--kraft);
+  border-radius: var(--radius-lg);
+}
+
+.socialproof__placeholder-text {
+  font-size: 1rem;
+  color: var(--text-muted);
+  line-height: 1.7;
+}
+
+.socialproof__placeholder-text a {
+  color: var(--green-sage);
+  font-weight: 600;
+  text-decoration: underline;
+}

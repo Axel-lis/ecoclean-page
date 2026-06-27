@@ -1,6 +1,7 @@
 {
-  "short_name": "React App",
-  "name": "Create React App Sample",
+  "short_name": "EcoClean",
+  "name": "EcoClean La Pampa — Limpieza sustentable",
+  "description": "Productos de limpieza eco-friendly, recargables y efectivos en Santa Rosa, La Pampa.",
   "icons": [
     {
       "src": "favicon.ico",
@@ -20,6 +21,6 @@
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#000000",
-  "background_color": "#ffffff"
+  "theme_color": "#1B4332",
+  "background_color": "#FAFAF7"
 }

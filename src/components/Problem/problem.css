@@ -1,0 +1,14 @@
+.problem__card {
+  background: var(--white);
+  border-radius: var(--radius-lg);
+  padding: 40px 28px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: var(--shadow-md);
+}
+
+@media (min-width: 768px) {
+  .problem__card { padding: 56px 64px; }
+}

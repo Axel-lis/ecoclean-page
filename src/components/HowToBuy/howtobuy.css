@@ -1,0 +1,58 @@
+.howtobuy__header {
+  text-align: center;
+  margin-bottom: 40px;
+}
+
+.howtobuy__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.howtobuy__step {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.howtobuy__num {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--green-deep);
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.howtobuy__title {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  font-size: 1rem;
+  color: var(--green-deep);
+  margin-bottom: 4px;
+}
+
+.howtobuy__desc {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.howtobuy__cta {
+  text-align: center;
+  margin-top: 40px;
+}
+
+@media (min-width: 768px) {
+  .howtobuy__steps { flex-direction: row; gap: 32px; max-width: none; }
+  .howtobuy__step { flex-direction: column; align-items: center; text-align: center; flex: 1; }
+  .howtobuy__num { width: 48px; height: 48px; font-size: 1.15rem; }
+}
