@@ -1,7 +1,7 @@
 // EcoClean — Configuración
 // ⚠️ COMPLETAR: whatApp number con código de país, sin + ni espacios
 
-const WHATSAPP_NUMBER = '5492954XXXXXX';
+const WHATSAPP_NUMBER = '5492954474697';
 
 const WA = (msg) => `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
 
