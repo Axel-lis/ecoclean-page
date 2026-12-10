@@ -49,3 +49,7 @@ External AI and image diagnosis remain disabled until economic, privacy, regiona
 | CRA tests / production build | Not run: required dependencies could not be installed. |
 
 The engine mismatch is confirmed, but is not established as the cause of the installation failure. Registry connectivity is independently unavailable. No proxy, registry, certificate, billing or system runtime settings were changed to work around it. No functional implementation or passing-test claim is made. Restore approved registry connectivity and Node24 before resuming verified application work; continuing with unverified source requires a separate explicit decision.
+
+## Resumed implementation — correction to checkpoint limitation
+
+The paragraph above describes the original checkpoint, not the current engineering stop. The user explicitly rejected treating CRA installation as a global blocker. A cached Node24.11.1 runtime was found and executed; native domain/API/SQLite/SSR/recovery and local browser workflows were implemented and verified independently. See [environment](environment.md), [verification](verification.md), [architecture](operations.md) and the feature log. CRA build/Jest remain unverified, but no longer gate unrelated native work. The original photographs are preserved; native storefront derivatives avoid multi-megabyte downloads. No public deployment or billing change occurred.

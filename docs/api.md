@@ -1,6 +1,6 @@
 # SQLite API integration contract
 
-This backend implements the server portion of T3 / S5, S7 and S8. It has no HTTP listener, frontend authentication flag, external service, billing dependency or inference dependency. The parent adapter owns HTTP transport, UI and deployment. Nothing here provisions or deploys infrastructure.
+This backend implements the server portion of T3 / S5, S7 and S8. `server/dev.mjs` now supplies a loopback-only development transport and `server/application.mjs` supplies SSR. No production transport/host, external service, billing dependency or inference dependency is configured. Nothing here provisions or deploys infrastructure.
 
 ## Quick integration
 
@@ -35,7 +35,7 @@ All JSON mutations require `Content-Type: application/json` and an **exact match
 | `PUT /api/admin/catalog` | Cookie; `{products,version,settings?}` | Updated full catalog, incremented version |
 | `GET /api/admin/orders` | Cookie; pagination | `{items,nextBefore}` |
 | `PATCH /api/admin/orders/:id` | Cookie; `{status}` | Updated order |
-| `POST /api/admin/sales` | Cookie; `{orderId}` (numeric internal order ID) | 200 `{id,orderId,quote,createdAt}`; repeat returns same sale |
+| `POST /api/admin/sales` | Cookie; `{orderId,version}` (internal order ID and reviewed catalog revision) | 200 `{id,orderId,quote,createdAt}`; repeat returns same sale |
 | `GET /api/admin/metrics` | Cookie | `{orders,sales,revenueMinor,orderStatuses,events}` |
 | `GET /api/admin/backup` | Cookie; pagination | Logical JSON backup page (attachment) |
 | `GET /api/admin/export` | Cookie; pagination | UTF-8 BOM CSV order-line page; `X-Next-Before` cursor |
@@ -74,7 +74,7 @@ owner_confirmed -> cancelled
 
 The owner performs these updates manually. Repeating the current status is a no-op. No transition infers WhatsApp transmission, payment or revenue. Delivery alone does not record revenue or move inventory.
 
-To record a manual sale, send `{orderId}` **after** owner confirmation and delivery. This is a separate explicit owner action. It reprices the original normalized quantities using current catalog values; the owner must review these values before submitting. Prices and inventory must both be known and sufficient. There is no override total, invented price, partial fulfillment or arbitrary stock bypass. Unknown values return 409; insufficient inventory/domain-invalid carts return 400. Set the correct catalog facts before recording the sale. Each order can have exactly one sale, enforced by a database unique constraint; retries return that sale without decrementing stock again.
+To record a manual sale, send `{orderId,version}` **after** owner confirmation and delivery. This is a separate explicit owner action. It reprices the original normalized quantities using current catalog values; the owner must review these values before submitting. The version must match that reviewed catalog, or the transaction rejects with409 before any sale/inventory write. Prices and inventory must both be known and sufficient. There is no override total, invented price, partial fulfillment or arbitrary stock bypass. Unknown values return409; insufficient inventory/domain-invalid carts return400. Set the correct catalog facts before recording the sale. Each order can have exactly one sale, enforced by a database unique constraint; retries return that sale without decrementing stock again, including a retry with the original review version.
 
 Catalog reads, current-inventory checks, sale insertion, negative stock movements and catalog stock/version updates execute in one short `BEGIN IMMEDIATE` transaction. Rejections roll back all business writes. WAL and a five-second busy timeout support multiple connections on one local durable filesystem. Do not put this database on an unsupported network filesystem or assume it is a distributed database. There is no refund, return, correction or restoration mutation in this unit; never manipulate the live file ad hoc to simulate one.
 
@@ -95,12 +95,21 @@ Each page is a consistent local transaction, **not a cross-page snapshot**. Paus
 
 The store exports `createStore(path=':memory:')` and returns synchronous methods: `catalog({public?})`, `updateCatalog({products,version,settings?})`, `createOrder(input,idempotencyKey)`, `orders({limit?,before?})`, `updateOrder(id,status)`, `recordSale({orderId})`, `metrics()`, `backup({limit?,before?})`, `createSession(hash,expiresAtEpochMs)`, `hasSession(hash,nowEpochMs?)`, `revokeSession(hash)`, `rateLimit(bucket,limit,nowEpochMs?)`, `event(name)`, `close()`. Authentication/session/rate methods are for the trusted server adapter only, never a direct client RPC surface. Store domain rejections expose `ApiError.status`; unexpected database errors become generic API 500 responses. No plaintext-sensitive request logging is performed.
 
-## Verification
+## Additive owner content, audit and interest routes
+
+- `GET /api/content`: bounded published content page; public promotion visibility honors UTC start/end dates. Drafts are omitted.
+- `GET /api/admin/content`, `PUT /api/admin/content`: authenticated, exact-Origin versioned editorial drafts/publication. Input fields: `{id,version,kind,title,body,status,source,reviewedAt,productIds,consent,startsAt,endsAt}`. Kinds `article|promotion|testimonial|kit`; statuses `draft|published`. Publication requires source/date; testimonials require consent. New version0; stale edits409. IDs and related products are validated, text is plain/escaped, not executable HTML.
+- `GET /api/admin/audit`: bounded cursor page of commercial/editorial operations. Manual catalog stock/price changes record before/after values; sale and order events record operation IDs, not customer messages.
+- `POST /api/events` additionally accepts exactly `{name,productId}` for `product_view|cart_added`, checking the active authoritative catalog. Separate aggregate product counters never create sales/revenue. The shipped client sends these only after explicit optional consent, off by default. No browser identifier/conversation is stored.
+- `metrics.products` contains `{productId,views,cartAdds}`. Legacy aggregate event calls still work. Counters are approximate/untrusted and globally rate-limited.
+- Logical backup pages now also include `editorial`, `audit`, `productInterest` with applicable independent cursors; no sessions/keys. The native consistent copy/restore utility is documented in [recovery](recovery.md); a destructive restore endpoint still does not exist.
+
+## Verification evidence
 
 Native command used (PowerShell, no npm dependencies):
 
 ```powershell
-& "C:\Users\ALiscovsky\AppData\Local\ms-playwright-go\1.57.0\node.exe" --test tests/api.test.mjs tests/store.test.mjs
+& "$env:LOCALAPPDATA\ms-playwright-go\1.57.0\node.exe" --test tests/api.test.mjs tests/store.test.mjs
 ```
 
 The suite covers missing-module RED before implementation, catalog persistence/revisions, public draft exclusion, exact-Origin CSRF rejection, authentication/cookies/logout/expiry, durable rate limits, request repricing/idempotency, unknown facts, manual status/sale boundaries, rollback, independent database connections, bounded input/history, CSV injection and session-free backup. It is not evidence of frontend integration, production TLS/proxy correctness, simultaneous-process stress performance, security certification or successful restoration. Parent-owned adapter/security verification remains required.

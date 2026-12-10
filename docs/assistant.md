@@ -91,7 +91,7 @@ Tasks are scheduled in input priority order at the first day with enough time fo
 Native runner (PowerShell, no dependencies, no scratch files):
 
 ```powershell
-& "C:\Users\ALiscovsky\AppData\Local\ms-playwright-go\1.57.0\node.exe" --test tests/assistant.test.mjs tests/tools.test.mjs
+& "$env:LOCALAPPDATA\ms-playwright-go\1.57.0\node.exe" --test tests/assistant.test.mjs tests/tools.test.mjs
 ```
 
 The suites use the real unapproved seed plus explicitly fictional isolated fixtures. They cover approval, authoritative prices, safety/unknown-material abstention, injection, provider timeout/concurrency/quota/circuit/fallback, kit ownership/budget/unknown totals, calculator validation and recurring planner limits, drafts and shared quote behavior. RED was observed before implementation (both imports missing); final execution evidence is in the implementation handoff. No existing commands were changed; differential command-history testing is inapplicable. Browser/UI/server integration, external provider execution, WCAG and production hosting are not claimed verified. QR and other S6/S7/S8 delivery work remains parent-owned. Vision is always false; there is no photo input, model download or image diagnosis.
