@@ -79,12 +79,12 @@ test('manual lifecycle, atomic inventory checks, sale uniqueness and optimistic 
       store.updateOrder(order.id, 'delivered');
     }
     const before = store.catalog();
-    const sale = store.recordSale({ orderId: first.id });
+    const sale = store.recordSale({ orderId: first.id, version: before.version });
     assert.equal(sale.quote.totalMinor, 24690);
     assert.deepEqual(store.recordSale({ orderId: first.id }), sale);
     assert.equal(store.catalog().version, before.version + 1);
     const snapshot = store.backup();
-    assert.throws(() => store.recordSale({ orderId: second.id }), code(400));
+    assert.throws(() => store.recordSale({ orderId: second.id, version: store.catalog().version }), code(400));
     assert.deepEqual(store.backup(), snapshot);
     assert.equal(store.catalog().products[0].presentations[0].stock, 1);
     assert.equal(store.metrics().sales, 1);
@@ -102,7 +102,7 @@ test('sale rejects unknown price or stock without changing data; histories are b
     store.updateOrder(order.id, 'owner_confirmed');
     store.updateOrder(order.id, 'delivered');
     const before = store.backup();
-    assert.throws(() => store.recordSale({ orderId: order.id }), code(409));
+    assert.throws(() => store.recordSale({ orderId: order.id, version: store.catalog().version }), code(409));
     assert.deepEqual(store.backup(), before);
     assert.throws(() => store.orders({ limit: 101 }), code(400));
     assert.throws(() => store.orders({ before: -1 }), code(400));
@@ -123,7 +123,7 @@ test('sale requires both known price and known stock, independently', () => {
       store.updateOrder(order.id, 'owner_confirmed');
       store.updateOrder(order.id, 'delivered');
       const before = store.backup();
-      assert.throws(() => store.recordSale({ orderId: order.id }), code(409));
+      assert.throws(() => store.recordSale({ orderId: order.id, version: store.catalog().version }), code(409));
       assert.deepEqual(store.backup(), before);
       assert.equal(store.metrics().sales, 0);
     } finally { store.close(); }
@@ -166,9 +166,9 @@ test('independent connections preserve revisions, rate counters and sale invento
       first.updateOrder(order.id, 'delivered');
     }
     const [a, b] = first.orders().items;
-    first.recordSale({ orderId: a.id });
+    first.recordSale({ orderId: a.id, version: first.catalog().version });
     const before = first.backup();
-    assert.throws(() => second.recordSale({ orderId: b.id }), code(400));
+    assert.throws(() => second.recordSale({ orderId: b.id, version: second.catalog().version }), code(400));
     assert.deepEqual(second.backup(), before);
     assert.equal(first.rateLimit('orders', 1), true);
     assert.equal(second.rateLimit('orders', 1), false);

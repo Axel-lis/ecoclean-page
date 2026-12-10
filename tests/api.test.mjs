@@ -98,7 +98,7 @@ test('owner-only lifecycle, manual sale, metrics, safe CSV and session-free back
   assert.equal((await request(`/api/admin/orders/${order.id}`, 'PATCH', { status: 'delivered' }, headers)).status, 409);
   assert.equal((await request(`/api/admin/orders/${order.id}`, 'PATCH', { status: 'owner_confirmed' })).status, 401);
   for (const status of ['owner_confirmed', 'delivered']) assert.equal((await request(`/api/admin/orders/${order.id}`, 'PATCH', { status }, headers)).status, 200);
-  for (let n = 0; n < 2; n++) assert.equal((await request('/api/admin/sales', 'POST', { orderId: order.id }, headers)).status, 200);
+  for (let n = 0; n < 2; n++) assert.equal((await request('/api/admin/sales', 'POST', { orderId: order.id, version: catalog.version + 1 }, headers)).status, 200);
   const metrics = await (await request('/api/admin/metrics', 'GET', undefined, headers)).json();
   assert.equal(metrics.sales, 1);
   assert.equal(metrics.revenueMinor, 20000);

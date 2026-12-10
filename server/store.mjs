@@ -135,6 +135,7 @@ export function createStore(path = ':memory:') {
       if (!order) fail(404, 'Pedido no encontrado.');
       if (order.status !== 'delivered') fail(409, 'Registrá la confirmación y entrega antes de la venta.');
       const current = catalog();
+      if (input.version !== current.version) fail(409, 'El catálogo cambió. Revisá el importe y el stock antes de registrar la venta.');
       const quote = domain(() => quoteCart(JSON.parse(order.input).items, current.products));
       if (quote.needsConfirmation) fail(409, 'La venta necesita precio y stock actuales confirmados.');
       const stamp = now();
