@@ -17,6 +17,13 @@
 .env.development.local
 .env.test.local
 .env.production.local
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+/.playwright-mcp/
 
 npm-debug.log*
 yarn-debug.log*

@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { seedCatalog, validateCatalog, quoteCart, whatsappMessage, text, integer } from '../src/domain/commerce.mjs';
+import { validateEditorial } from '../src/domain/editorial.mjs';
 
 export class ApiError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -68,6 +69,9 @@ export function createStore(path = ':memory:') {
       json(products), json(currentSettings), version);
     return catalog();
   }
+  function addAudit(operation, details) {
+    run('INSERT INTO audit(operation,details,created_at) VALUES(?,?,?)', operation, json(details), now());
+  }
   function updateCatalog(input) {
     return transaction(() => {
       const current = catalog();
@@ -78,7 +82,14 @@ export function createStore(path = ':memory:') {
         if (!replacement) fail(400, 'No se eliminan productos; usá active: false.');
         if (old.presentations.some(v => !replacement.presentations.some(n => n.id === v.id))) fail(400, 'No se eliminan presentaciones existentes.');
       }
-      return saveCatalog(products, input.settings === undefined ? current.settings : settings(input.settings), current.version);
+      const stockAndPrice = [];
+      for (const product of products) for (const variant of product.presentations) {
+        const old = current.products.find(p => p.id === product.id)?.presentations.find(v => v.id === variant.id);
+        if (!old || old.stock !== variant.stock || old.priceMinor !== variant.priceMinor) stockAndPrice.push({ productId: product.id, presentationId: variant.id, before: old ? { stock: old.stock, priceMinor: old.priceMinor } : null, after: { stock: variant.stock, priceMinor: variant.priceMinor } });
+      }
+      const result = saveCatalog(products, input.settings === undefined ? current.settings : settings(input.settings), current.version);
+      addAudit('catalog_edit', { version: result.version, stockAndPrice });
+      return result;
     });
   }
   function createOrder(input, idempotencyKey) {
@@ -122,7 +133,10 @@ export function createStore(path = ':memory:') {
       if (!row) fail(404, 'Pedido no encontrado.');
       const next = { requested: ['owner_confirmed', 'cancelled'], owner_confirmed: ['delivered', 'cancelled'], delivered: [], cancelled: [] };
       if (row.status !== status && !next[row.status].includes(status)) fail(409, 'Transición de pedido no permitida.');
-      if (row.status !== status) run('UPDATE orders SET status=?,updated_at=? WHERE id=?', status, now(), id);
+      if (row.status !== status) {
+        run('UPDATE orders SET status=?,updated_at=? WHERE id=?', status, now(), id);
+        addAudit('order_status', { orderId: id, before: row.status, after: status });
+      }
       return orderRow(get('SELECT * FROM orders WHERE id=?', id));
     });
   }
@@ -149,6 +163,7 @@ export function createStore(path = ':memory:') {
           saleId, product.id, variant.id, -line.quantity, stamp);
       }
       saveCatalog(current.products, current.settings, current.version);
+      addAudit('sale_recorded', { orderId, saleId, totalMinor: quote.totalMinor });
       return saleRow(get('SELECT * FROM sales WHERE id=?', saleId));
     });
   }
@@ -170,23 +185,50 @@ export function createStore(path = ':memory:') {
       return get('SELECT count FROM rate_limits WHERE bucket=?', bucket).count <= limit;
     });
   }
-  function event(name) {
+  function event(name, productId) {
+    if (productId !== undefined) {
+      if (!['product_view', 'cart_added'].includes(name) || !catalog().products.some(p => p.id === productId && p.active)) fail(400, 'Producto o evento no permitido.');
+      run('INSERT INTO product_interest VALUES(?,?,1) ON CONFLICT(product_id,name) DO UPDATE SET count=MIN(count+1,9007199254740991)', productId, name);
+      return;
+    }
     if (!events.has(name)) fail(400, 'Evento no permitido.');
     run('INSERT INTO events VALUES(?,1) ON CONFLICT(name) DO UPDATE SET count=MIN(count+1,9007199254740991)', name);
+  }
+  function audit(options) {
+    const { limit, before } = page(options);
+    const rows = all('SELECT * FROM audit WHERE id<? ORDER BY id DESC LIMIT ?', before, limit + 1);
+    return { items: rows.slice(0, limit).map(row => ({ id: row.id, operation: row.operation, details: JSON.parse(row.details), createdAt: row.created_at })), nextBefore: rows.length > limit ? rows[limit - 1].id : null };
+  }
+  function content(options = {}) {
+    const { limit, before } = page(options);
+    const rows = all(`SELECT id,data,version FROM editorial WHERE id<? ${options.public ? "AND json_extract(data,'$.status')='published'" : ''} ORDER BY id DESC LIMIT ?`, before, limit + 1);
+    const today = new Date().toISOString().slice(0, 10);
+    return { items: rows.slice(0, limit).map(row => ({ ...JSON.parse(row.data), version: row.version })).filter(item => !options.public || item.kind !== 'promotion' || ((!item.startsAt || item.startsAt <= today) && (!item.endsAt || item.endsAt >= today))), nextBefore: rows.length > limit ? rows[limit - 1].id : null };
+  }
+  function saveContent(input) {
+    return transaction(() => domain(() => {
+      const item = validateEditorial(input, catalog().products);
+      const old = get('SELECT version FROM editorial WHERE slug=?', input.id);
+      if (input.version !== (old?.version || 0)) fail(409, 'El contenido cambió. Recargá antes de guardar.');
+      run('INSERT INTO editorial(slug,version,data) VALUES(?,1,?) ON CONFLICT(slug) DO UPDATE SET version=version+1,data=excluded.data', item.id, json(item));
+      addAudit('content_saved', { id: item.id, status: item.status });
+      return { ...item, version: (old?.version || 0) + 1 };
+    }));
   }
   function metrics() {
     return { orders: get('SELECT COUNT(*) AS n FROM orders').n,
       sales: get('SELECT COUNT(*) AS n FROM sales').n,
       revenueMinor: get('SELECT COALESCE(SUM(total_minor),0) AS n FROM sales').n,
       orderStatuses: Object.fromEntries(all('SELECT status,COUNT(*) AS n FROM orders GROUP BY status').map(r => [r.status, r.n])),
-      events: Object.fromEntries(all('SELECT name,count FROM events').map(r => [r.name, r.count])) };
+      events: Object.fromEntries(all('SELECT name,count FROM events').map(r => [r.name, r.count])),
+      products: all("SELECT product_id AS productId,SUM(CASE WHEN name='product_view' THEN count ELSE 0 END) AS views,SUM(CASE WHEN name='cart_added' THEN count ELSE 0 END) AS cartAdds FROM product_interest GROUP BY product_id ORDER BY views DESC,product_id LIMIT 100").map(row => ({ ...row })) };
   }
   function backup(options) {
     const { limit, before } = page(options);
     return transaction(() => {
       const result = { format: 'ecoclean-logical-v1', catalog: catalog(),
-        events: Object.fromEntries(all('SELECT name,count FROM events').map(r => [r.name, r.count])), nextBefore: {} };
-      for (const table of ['orders', 'sales', 'stock_movements']) {
+        events: Object.fromEntries(all('SELECT name,count FROM events').map(r => [r.name, r.count])), productInterest: all('SELECT * FROM product_interest ORDER BY product_id,name'), nextBefore: {} };
+      for (const table of ['orders', 'sales', 'stock_movements', 'editorial', 'audit']) {
         // Table names are a closed internal set, never request input.
         const rows = all(`SELECT * FROM ${table} WHERE id < ? ORDER BY id DESC LIMIT ?`, before, limit + 1);
         const key = table === 'stock_movements' ? 'movements' : table;
@@ -198,7 +240,7 @@ export function createStore(path = ':memory:') {
       return result;
     });
   }
-  return { catalog, updateCatalog, createOrder, orders, updateOrder, recordSale, createSession, rateLimit, event, metrics, backup,
+  return { catalog, updateCatalog, createOrder, orders, updateOrder, recordSale, createSession, rateLimit, event, metrics, backup, content, saveContent, audit,
     hasSession: (tokenHash, time = Date.now()) => Boolean(get('SELECT 1 FROM sessions WHERE token_hash=? AND revoked=0 AND expires_at>?', tokenHash, time)),
     revokeSession: tokenHash => run('UPDATE sessions SET revoked=1 WHERE token_hash=?', tokenHash),
     close: () => { if (db.isOpen) db.close(); } };

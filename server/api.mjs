@@ -4,10 +4,11 @@ import { ApiError, fail } from './store.mjs';
 const MAX_BODY = 262144;
 const SESSION_SECONDS = 8 * 60 * 60;
 const routes = new Set([
-  'GET /api/catalog', 'POST /api/order-quotes', 'POST /api/events',
+  'GET /api/catalog', 'GET /api/content', 'POST /api/order-quotes', 'POST /api/events',
   'POST /api/admin/login', 'POST /api/admin/logout',
   'GET /api/admin/catalog', 'PUT /api/admin/catalog', 'GET /api/admin/orders',
   'POST /api/admin/sales', 'GET /api/admin/metrics', 'GET /api/admin/backup', 'GET /api/admin/export',
+  'GET /api/admin/content', 'PUT /api/admin/content', 'GET /api/admin/audit',
 ]);
 const digest = value => createHash('sha256').update(value).digest();
 const sessionHash = value => digest(value).toString('hex');
@@ -80,6 +81,7 @@ export function createApi({ store, adminKey, origin }) {
         return response({ error: 'Ruta no encontrada.' }, 404);
       }
       if (method === 'GET' && path === '/api/catalog') return response(store.catalog({ public: true }));
+      if (method === 'GET' && path === '/api/content') return response(store.content({ ...pagination(url), public: true }));
       if (method === 'POST' && path === '/api/admin/login') {
         if (!store.rateLimit('login', 10)) fail(429, 'Demasiados intentos. Esperá un minuto.');
         const body = await readJson(request);
@@ -107,6 +109,9 @@ export function createApi({ store, adminKey, origin }) {
         }
         if (method === 'POST' && path === '/api/admin/sales') return response(store.recordSale(await readJson(request)));
         if (method === 'GET' && path === '/api/admin/metrics') return response(store.metrics());
+        if (method === 'GET' && path === '/api/admin/content') return response(store.content(pagination(url)));
+        if (method === 'PUT' && path === '/api/admin/content') return response(store.saveContent(await readJson(request)));
+        if (method === 'GET' && path === '/api/admin/audit') return response(store.audit(pagination(url)));
         if (method === 'GET' && path === '/api/admin/backup') return response(store.backup(pagination(url)), 200, {
           'Content-Disposition': 'attachment; filename="ecoclean-backup-page.json"',
         });
@@ -129,8 +134,8 @@ export function createApi({ store, adminKey, origin }) {
       if (method === 'POST' && path === '/api/events') {
         if (!store.rateLimit('events', 60)) fail(429, 'Demasiados eventos. Esperá un minuto.');
         const body = await readJson(request);
-        if (Object.keys(body).length !== 1) fail(400, 'Enviá únicamente el nombre del evento.');
-        store.event(body.name);
+        if (!Object.hasOwn(body, 'name') || Object.keys(body).some(key => !['name', 'productId'].includes(key))) fail(400, 'Enviá únicamente nombre e identificador de producto cuando corresponda.');
+        store.event(body.name, body.productId);
         return response({ recorded: true });
       }
       return response({ error: 'Ruta no encontrada.' }, 404);

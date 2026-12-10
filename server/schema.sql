@@ -50,3 +50,21 @@ CREATE TABLE IF NOT EXISTS events (
   name TEXT PRIMARY KEY CHECK (name IN ('catalog_view','product_view','cart_created','whatsapp_opened','assistant_used')),
   count INTEGER NOT NULL CHECK (count >= 0)
 );
+CREATE TABLE IF NOT EXISTS editorial (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT NOT NULL UNIQUE,
+  version INTEGER NOT NULL CHECK (version > 0),
+  data TEXT NOT NULL CHECK (json_valid(data))
+);
+CREATE TABLE IF NOT EXISTS audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  operation TEXT NOT NULL,
+  details TEXT NOT NULL CHECK (json_valid(details)),
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS product_interest (
+  product_id TEXT NOT NULL,
+  name TEXT NOT NULL CHECK (name IN ('product_view','cart_added')),
+  count INTEGER NOT NULL CHECK (count >= 0),
+  PRIMARY KEY (product_id,name)
+);
