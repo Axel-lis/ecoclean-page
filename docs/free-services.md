@@ -39,3 +39,11 @@ QR is withheld pending approved dependency acquisition and independent decoder/p
 5. Test real adapter failure and disablement without changing recommendations or commercial logic. Only structured interpretation is allowed; no generated procedures, prices or stock.
 
 Vision remains `false` regardless of a provider's advertised image support. Image diagnosis requires a separate verified economic/privacy/device/region and safety decision; it is not implied by text interpretation approval. Owner-operated WhatsApp remains the human channel, not an unofficial automation API.
+
+## Location map: 2D raster, no WebGL
+
+The CRA location section now embeds the site's own `public/location-map.html`, not OpenStreetMap's changing export viewer. It loads stable Leaflet1.9.4 from jsDelivr with the exact official SRI hashes ([official install instructions](https://leafletjs.com/install.html#leaflet-19)), then displays PNG tiles from OpenStreetMap. No key, account, paid API, WebGL renderer or new npm package is required. This restores the previous raster-map approach without bringing back the removed React wrapper dependency.
+
+The frame stays lazy-loaded; scroll-wheel zoom is disabled. Coordinates/address still originate in CONTACT. The popup uses text, not untrusted HTML. “Cómo llegar” remains outside the frame and inside its fallback, including when the library or tiles fail. This is an online map, not an offline guarantee: jsDelivr/OSM receive ordinary IP/referrer traffic, without geolocation permission, conversations or client data. Keep the visible OSM attribution and follow the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/); no bulk download, prefetch, proxy or quota evasion is implemented.
+
+Native map tests and a real local browser check with WebGL disabled verified loaded PNG tiles, marker/popup, zoom and directions; deliberately blocking the library verified the readable fallback. The complete CRA build remains unavailable with the currently incomplete react-scripts installation; this map-frame test does not pretend to prove the full bundle or a production deployment.

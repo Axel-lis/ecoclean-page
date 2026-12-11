@@ -35,7 +35,7 @@ function Location() {
           <div className="location__map">
             <iframe
               title="Ubicación EcoClean"
-              src={`https://www.openstreetmap.org/export/embed.html?bbox=${CONTACT.mapLng - 0.01}%2C${CONTACT.mapLat - 0.01}%2C${CONTACT.mapLng + 0.01}%2C${CONTACT.mapLat + 0.01}&layer=mapnik&marker=${CONTACT.mapLat}%2C${CONTACT.mapLng}`}
+              src={`${process.env.PUBLIC_URL || ''}/location-map.html?lat=${CONTACT.mapLat}&lng=${CONTACT.mapLng}&label=${encodeURIComponent(`${CONTACT.businessName} · ${CONTACT.fullAddress}`)}`}
               width="100%"
               height="100%"
               style={{ border: 0, minHeight: 280 }}

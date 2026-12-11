@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Ubicación EcoClean</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+  <style>
+    html, body { height: 100%; margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #f5f0e8; color: #1b4332; }
+    body { display: flex; flex-direction: column; }
+    #map { flex: 1; min-height: 200px; }
+    #status { margin: .5rem; }
+    footer { padding: .5rem; }
+    a { color: #1b4332; }
+    a:focus-visible { outline: 3px solid #9b5700; outline-offset: 2px; }
+    .ecoclean-marker { background: #1b4332; border: 3px solid white; border-radius: 50%; box-shadow: 0 1px 5px #444; }
+    .leaflet-container { font-family: system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="map" aria-label="Mapa de ubicación de EcoClean"></div>
+  <p id="status" role="status">Cargando mapa 2D…</p>
+  <footer><a id="directions" href="https://www.google.com/maps/search/?api=1&amp;query=EcoClean%20Santa%20Rosa%20La%20Pampa" target="_blank" rel="noopener noreferrer">Cómo llegar</a></footer>
+  <noscript><p>Para ver el mapa activá JavaScript, o usá Cómo llegar.</p></noscript>
+  <!-- Pinned stable release and official integrity hashes; no WebGL renderer. -->
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+  <script type="module" src="./location-map.mjs"></script>
+</body>
+</html>
