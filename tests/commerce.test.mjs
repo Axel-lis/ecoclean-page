@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { seedCatalog, validateCatalog, quoteCart, whatsappMessage } from '../src/domain/commerce.mjs';
+import { seedCatalog, validateCatalog, quoteCart, whatsappMessage, text as validateText } from '../src/domain/commerce.mjs';
+
+test('text validation preserves control-character, whitespace, Unicode and length rules', () => {
+  for (let code = 0; code < 32; code++) {
+    const value = `before${String.fromCharCode(code)}after`;
+    if ([9, 10, 13].includes(code)) assert.equal(validateText(value), value);
+    else assert.throws(() => validateText(value), { message: 'Texto inválido.' });
+  }
+  assert.equal(validateText(' \tEcoClean · limpieza 🌿\r\n '), 'EcoClean · limpieza 🌿');
+  assert.equal(validateText('before\u007fafter'), 'before\u007fafter');
+  assert.equal(validateText('abc', 3), 'abc');
+  assert.throws(() => validateText(' abc ', 3), { message: 'Texto inválido.' });
+  for (const value of [null, undefined, 42, {}, ['text']]) assert.throws(() => validateText(value), { message: 'Texto inválido.' });
+});
 
 test('seven real products retain unknown prices and no false citric acid photo', () => {
   assert.equal(seedCatalog.length, 7);

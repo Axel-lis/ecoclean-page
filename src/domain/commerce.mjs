@@ -15,7 +15,11 @@ export const seedCatalog = [
 }));
 
 export function text(value, max = 500) {
-  if (typeof value !== 'string' || value.length > max || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) throw new Error('Texto inválido.');
+  if (typeof value !== 'string' || value.length > max) throw new Error('Texto inválido.');
+  for (const character of value) {
+    const code = character.charCodeAt(0);
+    if (code < 32 && code !== 9 && code !== 10 && code !== 13) throw new Error('Texto inválido.');
+  }
   return value.trim();
 }
 export function integer(value, max = 100000000) {
